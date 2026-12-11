@@ -16,7 +16,8 @@ import (
 	"unicode/utf8"
 )
 
-const Title = "S参数端口后处理 for Cadence Sigrity"
+const shortTitle = "S参数端口后处理"
+const Title = shortTitle + " for Cadence Sigrity"
 const loadSParams = "加载 S 参数"
 
 var workTabs = [...]string{"端口注释转换", "端口批量裁切", "端口自由切", "端口顺序调整"}
@@ -50,6 +51,7 @@ type page struct {
 }
 type App struct {
 	win                  *mygo.Window
+	icon                 ui.ImageSource
 	tab                  int
 	pages                [len(workTabs)]*page
 	claims               files.Claims

@@ -2,9 +2,11 @@ package desktop
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"slices"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"snp_ports_modify_go/internal/jobs"
 	ts "snp_ports_modify_go/internal/touchstone"
 )
@@ -13,10 +15,17 @@ var theme = func() *ui.Theme {
 	t := *ui.LightTheme()
 	t.Font = "Microsoft YaHei UI"
 	t.FontSize = 14
-	t.Accent = ui.Hex("#14647a")
-	t.Focus = t.Accent
 	t.Background = ui.Hex("#f2f5f6")
+	t.Surface = ui.Hex("#ffffff")
+	t.SurfaceHover = ui.Hex("#e8eff1")
+	t.SurfacePressed = ui.Hex("#d6e4e8")
 	t.Text = ui.Hex("#192f37")
+	t.TextMuted = ui.Hex("#546b73")
+	t.Accent = ui.Hex("#14647a")
+	t.AccentHover = ui.Hex("#10596c")
+	t.AccentPressed = ui.Hex("#0e4858")
+	t.Selection = ui.RGBA(20, 100, 122, 0.22)
+	t.Focus = t.Accent
 	t.Border = ui.Hex("#c4d1d5")
 	t.ScrollbarStyle = ui.ScrollbarStyle{TrackWidth: 10, ThumbWidth: 7, Track: ui.Hex("#dce4e6"), Thumb: ui.Hex("#82989e"), Square: true}
 	return &t
@@ -24,51 +33,96 @@ var theme = func() *ui.Theme {
 
 func (a *App) View(c *ui.Context) {
 	c.SetTheme(theme)
-	ui.Column(c).Fill().Padding(12).Gap(8).Children(func() {
+	ui.Column(c).Fill().Padding(14, 18).Gap(8).Children(func() {
+		ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
+			a.productMark(c)
+			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+				ui.Text(c, shortTitle).FontSize(24).Bold().SingleLine()
+				ui.Text(c, "转换 Touchstone 端口注释、裁切端口或调整顺序").FontSize(12).TextColor(theme.TextMuted)
+			})
+			secondaryButton(c, a.aboutLabel).Tooltip(aboutTitle).OnClick(a.showAbout)
+		})
 		tabs := ui.TabsBase(c, &a.tab, len(workTabs)+1)
-		tabs.List.FillWidth().PaddingX(8).Gap(4).Children(func() {
+		tabs.List.FillWidth().Gap(4).Children(func() {
 			for i, label := range workTabs {
 				a.tabLabel(c, tabs, i, label)
 			}
 			ui.Box(c).Grow(1)
 			a.tabLabel(c, tabs, len(workTabs), "设置")
 		})
+		status := "所有设置仅在本次启动有效"
 		if a.tab == len(workTabs) {
 			a.settingsView(c.Key("settings"))
 		} else {
 			p := a.pages[a.tab]
-			pageSurface(ui.Column(c.Key(a.tab)), workTabs[a.tab]).Padding(6, 8).Gap(7).Children(func() {
-				a.toolbar(c, p)
+			pageSurface(ui.Column(c.Key(a.tab)), workTabs[a.tab]).Gap(6).Children(func() {
+				surfaceCard(ui.Column(c)).FillWidth().Padding(10, 12).Gap(6).Children(func() { a.toolbar(c, p) })
 				if d := p.current(); d != nil && p.id == 0 {
-					ui.Text(c, d.preview.Note).FontSize(12).TextColor(ui.Hex("#744916")).MaxHeight(90)
+					ui.Text(c, d.preview.Note).FillWidth().Padding(4, 10).Radius(6).Background(theme.SurfaceHover).
+						FontSize(12).TextColor(ui.Hex("#744916")).MaxLines(2).Tooltip(d.preview.Note)
 				}
-				ui.SplitVerticalPercent(c, &p.height, func() { a.content(c, p) }, func() { a.journal(c, p) }).Grow(1).FillWidth().SplitLimits(ui.SplitLimits{FirstMin: 75, SecondMin: 60}).SplitReset(70)
+				ui.SplitVerticalPercent(c, &p.height, func() { a.content(c, p) }, func() { a.journal(c, p) }).
+					Grow(1).FillWidth().MinHeight(0).SplitLimits(ui.SplitLimits{FirstMin: 90, SecondMin: 78}).SplitReset(70)
 			})
+			status = "就绪"
+			if p.busy {
+				status = "正在处理…"
+			} else if len(p.logs) > 0 {
+				status = p.logs[len(p.logs)-1]
+			}
 		}
-		ui.Button(c, a.aboutLabel).AlignSelf(ui.End).Padding(4, 12).Tooltip(aboutTitle).OnClick(a.showAbout)
+		ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, status).FontSize(12).TextColor(theme.TextMuted).MaxLines(1).Grow(1).MinWidth(0).Tooltip(status)
+			ui.Text(c, "v"+mygo.App.Version()).FontSize(12).TextColor(theme.TextMuted).SingleLine()
+		})
 	})
 }
 
+func (a *App) productMark(c *ui.Context) {
+	if a.icon != nil {
+		ui.Image(c, a.icon).Size(42, 42).AccessHidden(true)
+	}
+}
+
 func pageSurface(root ui.Element, title string) ui.Element {
-	return root.Role(ui.RoleTabPanel).Label(title).Grow(1).MinHeight(0).FillWidth().
-		Background(theme.Surface).Radius(5)
+	return root.Role(ui.RoleTabPanel).Label(title).Grow(1).MinHeight(0).FillWidth()
+}
+
+func surfaceCard(e ui.Element) ui.Element {
+	return e.Background(theme.Surface).Border(1, theme.Border).Radius(9).Shadow(0, 2, 6, 0, ui.RGBA(24, 48, 56, 0.10))
+}
+
+func secondaryButton(c *ui.Context, label string) ui.Element {
+	return ui.Button(c, label).Padding(5, 11)
+}
+
+func primaryButton(c *ui.Context, label string) ui.Element {
+	return ui.PrimaryButton(c, label).Padding(6, 12).FontWeight(600)
 }
 
 func action(c *ui.Context, title string, disabled bool, fn func()) {
-	ui.Button(c, title).Disabled(disabled).OnClick(fn)
+	secondaryButton(c, title).Disabled(disabled).OnClick(fn)
 }
+
 func (a *App) tabLabel(c *ui.Context, tabs ui.TabsParts, i int, label string) {
-	tab := tabs.Tab(i).Label(label).Padding(8, 12).Radius(theme.Radius)
-	switch {
-	case i == a.tab:
-		tab.Background(theme.Accent).Border(1, theme.Accent).TextColor(theme.AccentText).FontWeight(600)
-	case tab.Hovered():
-		tab.Background(theme.SurfaceHover).Border(1, theme.Accent).TextColor(theme.Text)
-	default:
-		tab.Background(ui.Hex("#e4ecef")).Border(1, ui.Hex("#788e96")).TextColor(theme.Text)
+	tab := tabs.Tab(i).Label(label).Padding(6, 10, 8).Radius(5).TextColor(theme.TextMuted)
+	if tab.Pressed() {
+		tab.Background(theme.SurfacePressed)
+	} else if tab.Hovered() {
+		tab.Background(theme.SurfaceHover).TextColor(theme.Text)
 	}
-	tab.Children(func() { ui.Text(c, label).SingleLine() })
+	selected := a.tab == i
+	if selected {
+		tab.FontWeight(600).TextColor(theme.Text)
+	}
+	tab.Children(func() {
+		ui.Text(c, label).SingleLine()
+		if selected {
+			ui.Box(c).Absolute().Left(10).Right(10).Bottom(1).Height(2).Radius(1).Background(theme.Accent).IgnoreInput(true)
+		}
+	})
 }
+
 func (a *App) toolbar(c *ui.Context, p *page) {
 	ui.Row(c).Justify(ui.Start).Gap(8).AlignItems(ui.Center).Children(func() {
 		action(c, loadSParams, p.busy, func() { a.chooseFiles(p) })
@@ -88,13 +142,13 @@ func (a *App) toolbar(c *ui.Context, p *page) {
 			})
 		case 2:
 			if d := p.current(); d != nil {
-				ui.Text(c, filepath.Base(d.path)).MaxLines(1)
+				ui.Text(c, filepath.Base(d.path)).MaxLines(1).MinWidth(0).Tooltip(d.path)
 			}
 		}
 	})
 	if p.id == 0 {
 		ui.Row(c).Justify(ui.Start).Gap(16).AlignItems(ui.Center).Children(func() {
-			ui.PrimaryButton(c, "开始转换").Disabled(p.busy || !p.hasWork()).OnClick(func() { a.convert(p) })
+			primaryButton(c, "开始转换").Disabled(p.busy || !p.hasWork()).OnClick(func() { a.convert(p) })
 			if ui.Checkbox(c, &p.verify, "核验首频点（只读）").Disabled(p.busy || len(p.docs) != 1).Changed() {
 				a.load(p, p.paths(), true)
 			}
@@ -106,7 +160,7 @@ func (a *App) toolbar(c *ui.Context, p *page) {
 	}
 	ui.Row(c).Justify(ui.Start).Gap(8).AlignItems(ui.Center).Children(func() {
 		run := [...]string{"开始运行", "裁切", "开始调整"}[p.id-1]
-		ui.PrimaryButton(c, run).Disabled(p.busy || !p.hasWork()).OnClick(func() { a.run(p) })
+		primaryButton(c, run).Disabled(p.busy || !p.hasWork()).OnClick(func() { a.run(p) })
 		if p.id == 1 || p.id == 2 {
 			hit, miss := "命中端口", "未命中端口"
 			if p.id == 2 {
@@ -129,20 +183,45 @@ func (a *App) toolbar(c *ui.Context, p *page) {
 		}
 	})
 }
+
+func sectionTitle(c *ui.Context, title string) ui.Element {
+	return ui.Text(c, title).FontSize(16).FontWeight(600).MaxLines(1)
+}
+
 func pane(c *ui.Context, title string, header, body func()) {
-	ui.Column(c).Fill().Padding(8).Gap(6).Clip().Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Gap(5).Children(func() {
-			ui.Text(c, title).Bold().MaxLines(1).Grow(1)
-			if header != nil {
-				header()
-			}
+	ui.Column(c).Fill().Padding(4).Children(func() {
+		surfaceCard(ui.Column(c)).Fill().Padding(8, 12).Gap(6).Children(func() {
+			ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
+				sectionTitle(c, title).MinWidth(0).Grow(1)
+				if header != nil {
+					header()
+				}
+			})
+			body()
 		})
-		body()
 	})
 }
-func listPane(c *ui.Context, content func() ui.Element) {
-	scrollPane(c, content).Border(1, theme.Border)
+
+func listPane(c *ui.Context, empty bool, content func() ui.Element) {
+	frame := scrollPane(c, content).Border(1, theme.Border).Radius(5)
+	if empty {
+		frame.Children(func() {
+			ui.Column(c).Absolute().Left(0).Top(0).Right(theme.ScrollbarStyle.TrackWidth).Bottom(theme.ScrollbarStyle.TrackWidth).
+				Center().Padding(6).IgnoreInput(true).Children(func() {
+				ui.Text(c, "点击「加载 S 参数」选择文件").TextColor(theme.TextMuted).FontSize(12)
+			})
+		})
+	}
 }
+
+func listText(row ui.ListRow, value string) ui.Element {
+	text := ui.Text(row.Context, value).FillWidth().NoWrap().Padding(5, 8).Radius(4)
+	if !row.Selected() && row.Hovered() {
+		text.Background(theme.SurfaceHover)
+	}
+	return text
+}
+
 func scrollPane(c *ui.Context, content func() ui.Element) ui.Element {
 	frame := ui.Column(c).Grow(1).MinHeight(0).MinWidth(0).FillWidth().Clip()
 	pos := ui.Local(frame, "scroll", func() ui.ScrollState { return ui.ScrollState{} })
@@ -160,9 +239,13 @@ func scrollPane(c *ui.Context, content func() ui.Element) ui.Element {
 		})
 	})
 }
+
 func area(c *ui.Context, key any, text *string, label string, read bool) {
-	scrollPane(c.Key(key), func() ui.Element { return ui.TextArea(c, text).Label(label).ReadOnly(read).NoWrap() })
+	scrollPane(c.Key(key), func() ui.Element {
+		return ui.TextArea(c, text).Label(label).ReadOnly(read).NoWrap().Placeholder("加载文件后查看" + label)
+	})
 }
+
 func (a *App) content(c *ui.Context, p *page) {
 	d := p.current()
 	if p.id == 2 {
@@ -187,7 +270,7 @@ func (a *App) content(c *ui.Context, p *page) {
 					return ui.TextArea(c, &p.keywords).NoWrap().Label("检索关键词").ReadOnly(p.busy).Placeholder("每行一组，例如 *TX*,*RX*")
 				})
 				if p.csv != "" {
-					ui.Text(c, p.csv).MaxLines(1).FontSize(11)
+					ui.Text(c, p.csv).MaxLines(1).FontSize(12).TextColor(theme.TextMuted).Tooltip(p.csv)
 				}
 			})
 		case 3:
@@ -210,13 +293,18 @@ func (a *App) content(c *ui.Context, p *page) {
 				area(c, d, draft, "处理结果", p.busy || !editable)
 			})
 		case 1:
-			pane(c, "已选 S 参数文件", func() { ui.Text(c, fmt.Sprintf("%d 个", len(p.docs))).FontSize(12) }, func() {
+			pane(c, "已选 S 参数文件", func() {
+				ui.Text(c, fmt.Sprintf("%d 个", len(p.docs))).FontSize(12).TextColor(theme.TextMuted)
+			}, func() {
 				var w float32
 				for _, v := range p.docs {
 					w = max(w, lineWidth(filepath.Base(v.path)))
 				}
-				listPane(c, func() ui.Element {
-					return ui.List(c, &p.right, len(p.docs), func(i int) { ui.Text(c, filepath.Base(p.docs[i].path)).NoWrap().Padding(4, 6).Tooltip(p.docs[i].path) }).RowWidth(w)
+				listPane(c, len(p.docs) == 0, func() ui.Element {
+					return ui.List(c, &p.right, len(p.docs)).Rows(func(row ui.ListRow) {
+						path := p.docs[row.Index].path
+						listText(row, filepath.Base(path)).Tooltip(path)
+					}).RowWidth(w)
 				})
 			})
 		case 3:
@@ -224,6 +312,7 @@ func (a *App) content(c *ui.Context, p *page) {
 		}
 	}).Fill().SplitLimits(ui.SplitLimits{FirstMin: 110, SecondMin: 110}).SplitReset(50)
 }
+
 func (a *App) portList(c *ui.Context, p *page, d *document, right bool) {
 	state := &p.rows
 	if right {
@@ -248,15 +337,17 @@ func (a *App) portList(c *ui.Context, p *page, d *document, right bool) {
 	} else {
 		state.Reorder = nil
 	}
-	listPane(c.Key(d), func() ui.Element {
-		return ui.List(c, state, n, func(i int) { ui.Text(c, name(i)).NoWrap().Padding(4, 6) }).RowWidth(w).Disabled(p.busy)
+	listPane(c.Key(d), n == 0, func() ui.Element {
+		return ui.List(c, state, n).Rows(func(row ui.ListRow) { listText(row, name(row.Index)) }).RowWidth(w).Disabled(p.busy)
 	})
 }
+
 func (a *App) journal(c *ui.Context, p *page) {
-	ui.Column(c).Fill().Gap(4).Padding(6).Background(ui.Hex("#000000")).Radius(5).Children(func() {
-		ui.Text(c, "状态日志").TextColor(ui.Hex("#9bbcc2")).FontSize(12).Bold()
-		listPane(c, func() ui.Element {
-			return ui.List(c, &p.logList, len(p.logs), func(i int) { ui.Text(c, p.logs[i]).NoWrap().Padding(1, 5).FontSize(13).TextColor(ui.Hex("#e3eff1")) }).RowWidth(p.logWidth).PaddingBottom(theme.ScrollbarStyle.TrackWidth).PaddingRight(theme.ScrollbarStyle.TrackWidth)
-		})
+	pane(c, "状态日志", nil, func() {
+		scrollPane(c, func() ui.Element {
+			return ui.List(c, &p.logList, len(p.logs), func(i int) {
+				ui.Text(c, p.logs[i]).NoWrap().Padding(2, 8).FontSize(13).TextColor(ui.Hex("#e3eff1"))
+			}).RowWidth(p.logWidth).PaddingBottom(theme.ScrollbarStyle.TrackWidth).PaddingRight(theme.ScrollbarStyle.TrackWidth)
+		}).Background(ui.Hex("#000000")).Radius(5)
 	})
 }

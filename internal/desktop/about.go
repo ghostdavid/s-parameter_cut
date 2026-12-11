@@ -16,18 +16,25 @@ func (a *App) showAbout() {
 	firstView := true
 	win = mygo.NewWindow(mygo.WindowOptions{
 		Title: aboutTitle, Parent: a.win, Modal: true, SkipTaskbar: true,
-		Width: 740, Height: 540, MinWidth: 420, MinHeight: 260,
+		Width: 560, Height: 520, MinWidth: 420, MinHeight: 280,
 		Content: ui.View(func(c *ui.Context) {
 			c.SetTheme(theme)
 			c.OnWindowShortcut(0, ui.KeyEscape, closeWindow)
-			ui.Column(c).Fill().Padding(16).Gap(12).Children(func() {
+			ui.Column(c).Fill().Padding(18).Gap(12).Children(func() {
+				ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
+					a.productMark(c)
+					ui.Column(c).MinWidth(0).Gap(3).Children(func() {
+						ui.Text(c, shortTitle).FontSize(20).Bold()
+						ui.Text(c, "项目许可证：CC BY-NC-SA 4.0").FontSize(12).TextColor(theme.TextMuted)
+					})
+				})
 				text := ui.TextArea(c, &body).Label("许可证和第三方调用声明").ReadOnly(true).
-					FillWidth().Grow(1).MinHeight(0).KeepScrollbars(true)
+					FillWidth().Grow(1).MinHeight(0).KeepScrollbars(true).Padding(10, 12).FontSize(13)
 				if firstView {
 					text.SetTextSelection(0, 0)
 					firstView = false
 				}
-				ui.Button(c, "关闭").AlignSelf(ui.End).AutoFocus().OnClick(closeWindow)
+				primaryButton(c, "关闭").FillWidth().AutoFocus().OnClick(closeWindow)
 			})
 		}),
 	})
