@@ -1,11 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title">
-  <title id="title">端口裁切：从 S 参数矩阵中选取子矩阵</title>
-  <rect x="4" y="4" width="120" height="120" rx="27" fill="#14647a"/>
-  <rect x="18" y="28" width="21" height="21" rx="5" fill="#ffffff"/>
-  <rect x="45" y="28" width="21" height="21" rx="5" fill="#ffffff"/>
-  <rect x="18" y="55" width="21" height="21" rx="5" fill="#ffffff"/>
-  <rect x="45" y="55" width="21" height="21" rx="5" fill="#59dec5"/>
-  <path d="M70 64h18M81 57l8 7M89 64l-8 7" fill="none" stroke="#ffffff" stroke-linecap="round" stroke-width="5"/>
-  <circle cx="104.5" cy="40.5" r="7.5" fill="#ffffff"/>
-  <circle cx="104.5" cy="74.5" r="7.5" fill="#ffffff"/>
+  <title id="title">端口裁切：从 S 参数矩阵中取出子矩阵</title>
+  <rect width="128" height="128" fill="#ffffff"/>
+  <rect x="16" y="16" width="64" height="64" rx="14" fill="#253465"/>
+  <rect x="29" y="29" width="15" height="15" rx="4" fill="#ffffff"/>
+  <rect x="52" y="29" width="15" height="15" rx="4" fill="#ffffff"/>
+  <rect x="29" y="52" width="15" height="15" rx="4" fill="#ffffff"/>
+  <rect x="52" y="52" width="15" height="15" rx="4" fill="#59dec5"/>
+  <rect x="92" y="24" width="20" height="20" rx="6" fill="#c4d2df"/>
+  <rect x="92" y="56" width="20" height="20" rx="6" fill="#c4d2df"/>
+  <rect x="24" y="92" width="20" height="20" rx="6" fill="#c4d2df"/>
+  <rect x="56" y="92" width="20" height="20" rx="6" fill="#c4d2df"/>
+  <rect x="92" y="92" width="20" height="20" rx="6" fill="#c4d2df"/>
 </svg>

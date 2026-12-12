@@ -40,7 +40,8 @@ type page struct {
 	hit, miss                                 string
 	clean, verify, matchCase                  bool
 	keywords, baseline, csv, priority, fields string
-	left, height                              float32
+	left, logHeight                           float32
+	logAuto                                   bool
 	rows, right, logList                      ui.ListState
 	chosen                                    ui.Selection[int]
 	anchor, cursor                            int
@@ -51,7 +52,6 @@ type page struct {
 }
 type App struct {
 	win                  *mygo.Window
-	icon                 ui.ImageSource
 	tab                  int
 	pages                [len(workTabs)]*page
 	claims               files.Claims
@@ -65,7 +65,7 @@ func New(author, licenses string) *App {
 	s := defaultSettings()
 	a := &App{aboutLabel: cmp.Or(author, aboutTitle), licenses: licenses, settings: s, pool: newWorkers(s.threads)}
 	for i := range a.pages {
-		p := &page{id: i, hit: "Port", miss: "Open", clean: true, priority: "器件名", fields: "BGA,DIE", left: 50, height: 70}
+		p := &page{id: i, hit: "Port", miss: "Open", clean: true, priority: "器件名", fields: "BGA,DIE", left: 50, logAuto: true}
 		p.logList.FollowEnd = true
 		p.log("就绪")
 		a.pages[i] = p

@@ -19,12 +19,6 @@ func Run(author, licenses string, icon []byte) error {
 	}
 	defer windows.CloseHandle(h)
 	a := New(author, licenses)
-	if len(icon) > 0 {
-		a.icon, e = ui.DecodeImage(icon)
-		if e != nil {
-			return fmt.Errorf("读取应用图标：%w", e)
-		}
-	}
 	mygo.App.WhenReady(func() {
 		if active, e := cadence.WriterActive(); active || e != nil {
 			msg := "上一次 Cadence 任务仍可能写入文件。请等对应进程结束后再打开本程序。"
@@ -35,7 +29,7 @@ func Run(author, licenses string, icon []byte) error {
 			mygo.App.Quit()
 			return
 		}
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: Title, Content: ui.View(a.View), Width: 1060, Height: 740, MinWidth: 850, MinHeight: 490})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: Title, Content: ui.View(a.View), Width: 1060, Height: 1110, MinWidth: 850, MinHeight: 490})
 		if len(icon) > 0 {
 			_ = a.win.SetIcon(icon)
 		}
