@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -13,23 +14,19 @@ func (a *App) showAbout() {
 		"Cadence Sigrity 不随本工具分发，使用这些功能需要相应的有效许可证。端口注释转换不调用 Cadence。\n\n" + a.licenses
 	var win *mygo.Window
 	closeWindow := func() { win.Close() }
-	firstView := true
 	win = mygo.NewWindow(mygo.WindowOptions{
 		Title: aboutTitle, Parent: a.win, Modal: true, SkipTaskbar: true,
 		Width: 560, Height: 520, MinWidth: 420, MinHeight: 280,
-		Content: ui.View(func(c *ui.Context) {
-			a.applyTheme(c)
-			c.OnWindowShortcut(0, ui.KeyEscape, closeWindow)
-			ui.Column(c).Fill().Padding(18).Gap(12).Children(func() {
-				scrollPane(c, func() ui.Element {
-					text := ui.TextAreaBase(c, &body).Label("许可证和第三方调用声明").ReadOnly(true).FontSize(scaledFont(c, 13))
-					if firstView {
-						text.SetTextSelection(0, 0)
-						firstView = false
-					}
-					return text
+		Content: ui.View(func() {
+			a.applyTheme()
+			ui.Shortcut(0, ui.KeyEscape, closeWindow)
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(18), s.Gap(12)).Children(func() {
+				scrollPane(func() ui.Element {
+					text := ui.TextAreaBase(ui.NewSignal(body))
+					text.SetTextSelection(0, 0)
+					return text.Label("许可证和第三方调用声明").ReadOnly(true).Style(s.FontSize(scaledFont(13)))
 				})
-				primaryButton(c, "关闭").FillWidth().AutoFocus().OnClick(closeWindow)
+				primaryButton("关闭").Style(s.Width(s.Fill)).AutoFocus().OnClick(closeWindow)
 			})
 		}),
 	})

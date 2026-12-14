@@ -31,6 +31,7 @@ type document struct {
 	portLabels  []string
 	width       float32
 }
+
 type page struct {
 	id                                        int
 	docs                                      []*document
@@ -42,9 +43,10 @@ type page struct {
 	keywords, baseline, csv, priority, fields string
 	left, logHeight                           float32
 	logAuto                                   bool
-	rows, right, logList                      ui.ListState
-	chosen                                    ui.Selection[int]
-	anchor, cursor                            int
+	revision, logRevision                     *ui.Signal[int]
+	chosen                                    *ui.Set[int]
+	anchor                                    int
+	cursor                                    *ui.Signal[int]
 	logs                                      []string
 	logWidth                                  float32
 	busy                                      bool
@@ -52,7 +54,7 @@ type page struct {
 }
 type App struct {
 	win                  *mygo.Window
-	tab                  int
+	tab                  *ui.Signal[int]
 	pages                [len(workTabs)]*page
 	claims               files.Claims
 	aboutLabel, licenses string
@@ -63,20 +65,24 @@ type App struct {
 
 func New(author, licenses string) *App {
 	s := defaultSettings()
-	a := &App{aboutLabel: cmp.Or(author, aboutTitle), licenses: licenses, settings: s, pool: newWorkers(s.threads)}
+	a := &App{tab: ui.NewSignal(0), aboutLabel: cmp.Or(author, aboutTitle), licenses: licenses, settings: s, pool: newWorkers(s.threads)}
 	for i := range a.pages {
-		p := &page{id: i, hit: "Port", miss: "Open", clean: true, priority: "器件名", fields: "BGA,DIE", left: 50, logAuto: true}
-		p.logList.FollowEnd = true
+		p := &page{id: i, hit: "Port", miss: "Open", clean: true, priority: "器件名", fields: "BGA,DIE", left: 50, logAuto: true,
+			revision: ui.NewSignal(0), logRevision: ui.NewSignal(0), chosen: ui.NewSet[int](), anchor: -1, cursor: ui.NewSignal(-1)}
 		p.log("就绪")
 		a.pages[i] = p
 	}
 	return a
+}
+func (p *page) refresh() {
+	p.revision.Update(func(n int) int { return n + 1 })
 }
 func (p *page) log(s string) {
 	for _, line := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
 		p.logs = append(p.logs, line)
 		p.logWidth = max(p.logWidth, lineWidth(line))
 	}
+	p.logRevision.Update(func(n int) int { return n + 1 })
 }
 func lineWidth(s string) float32 {
 	var w float32 = 24
@@ -110,9 +116,10 @@ func (p *page) directory() string {
 	return v
 }
 func (p *page) resetLists() {
-	p.rows, p.right = ui.ListState{}, ui.ListState{}
 	p.chosen.Clear()
-	p.anchor, p.cursor = -1, -1
+	p.anchor = -1
+	p.cursor.Set(-1)
+	p.refresh()
 }
 func (p *page) setDocs(ds []*document) {
 	p.docs = ds
@@ -157,9 +164,15 @@ func (p *page) begin() bool {
 		return false
 	}
 	p.busy = true
+	p.refresh()
 	return true
 }
-func (a *App) release(p *page) { p.busy = false; p.stop = nil; a.claims.Release(p.id) }
+func (a *App) release(p *page) {
+	p.busy = false
+	p.stop = nil
+	a.claims.Release(p.id)
+	p.refresh()
+}
 func readDoc(path string, id int, verify, clean bool, priority, fields string) (*document, error) {
 	d := &document{}
 	if id == 0 {

@@ -143,7 +143,8 @@ func (a *App) run(p *page) {
 	}
 	var selected []int
 	if p.id == 2 {
-		selected = slices.Collect(p.chosen.All())
+		selected = p.chosen.PeekKeys()
+		slices.Sort(selected)
 		if len(selected) == 0 {
 			p.log("请至少选择一个端口")
 			return

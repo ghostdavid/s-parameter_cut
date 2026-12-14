@@ -1,11 +1,11 @@
 package desktop
 
 import (
-	"fmt"
 	"path/filepath"
 	"runtime"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"snp_ports_modify_go/internal/cadence"
 )
@@ -55,57 +55,83 @@ func (a *App) setThreads(n int) {
 	a.pool.resize(s.threads)
 }
 
-func (a *App) settingsView(c *ui.Context) {
+func (a *App) settingsView() {
 	s := &a.settings
-	scrollPane(c, func() ui.Element {
-		return pageSurface(ui.Scroll(c), "设置").Padding(12).Gap(12).Children(func() {
-			surfaceCard(ui.Column(c)).FillWidth().Padding(16).Gap(10).Children(func() {
-				ui.Text(c, "Cadence 执行环境").FontSize(scaledFont(c, 16)).FontWeight(600)
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					action(c, "选择 Cadence 执行程序", false, a.chooseExe)
-					ui.TextInput(c, &s.Exe).Grow(1).MinWidth(0).Label("Cadence 程序路径").Placeholder("选择或输入 Cadence EXE 路径")
+	scrollPane(func() ui.Element {
+		return pageSurface(ui.ScrollView(), "设置").Style(style.Padding(12), style.Gap(12)).Children(func() {
+			surfaceCard(ui.Column()).Style(style.Width(style.Fill), style.Padding(16), style.Gap(10)).Children(func() {
+				ui.Text("Cadence 执行环境").Style(style.FontSize(scaledFont(16)), style.FontWeight(600))
+				exe := ui.NewSignal(s.Exe)
+				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+					action("选择 Cadence 执行程序", false, func() {
+						a.chooseExe()
+						exe.Set(s.Exe)
+					})
+					ui.TextInput(exe).Placeholder("选择或输入 Cadence EXE 路径").OnChange(func() { s.Exe = exe.Get() }).Style(style.Grow(1), style.MinWidth(0)).Label("Cadence 程序路径")
 				})
-				ui.Text(c, `软件自动识别本机Cadence执行程序路径，如果识别有误请手动指定。通常在安装盘符的 \Cadence\Sigrity+版本号\tools\bin 目录下`).FontSize(scaledFont(c, 12)).TextColor(theme.TextMuted)
-				dir := s.EntryDir
-				if dir == "" {
-					dir, _ = cadence.DefaultEntryDir()
-				}
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "Python 入口目录").SingleLine().TextColor(theme.TextMuted)
-					label, tip := dir, "选择目录"
+				ui.Text(`软件自动识别本机Cadence执行程序路径，如果识别有误请手动指定。通常在安装盘符的 \Cadence\Sigrity+版本号\tools\bin 目录下`).Style(style.FontSize(scaledFont(12)), style.TextColor(theme.TextMuted))
+				entryDir := ui.NewSignal(s.EntryDir)
+				ui.Dynamic(func() {
+					dir := entryDir.Get()
 					if dir == "" {
-						label = "默认目录不可用，点击选择目录"
-					} else {
-						tip = cadence.EntryPath(dir)
+						dir, _ = cadence.DefaultEntryDir()
 					}
-					secondaryButton(c, label).Grow(1).MinWidth(0).Justify(ui.Start).Tooltip(tip).OnClick(func() { a.chooseEntryDir(dir) })
-					action(c, "恢复默认目录", s.EntryDir == "", func() { s.EntryDir = "" })
+					ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+						ui.Text("Python 入口目录").Style(style.SingleLine(true), style.TextColor(theme.TextMuted))
+						label, tip := dir, "选择目录"
+						if dir == "" {
+							label = "默认目录不可用，点击选择目录"
+						} else {
+							tip = cadence.EntryPath(dir)
+						}
+						secondaryButton(label).Style(style.Grow(1), style.MinWidth(0), style.Justify(style.Start)).Tooltip(tip).OnClick(func() {
+							a.chooseEntryDir(dir)
+							entryDir.Set(s.EntryDir)
+						})
+						secondaryButton("恢复默认目录").Disabled(func() bool { return entryDir.Get() == "" }).OnClick(func() {
+							s.EntryDir = ""
+							entryDir.Set("")
+						})
+					})
 				})
 			})
-			surfaceCard(ui.Column(c)).FillWidth().Padding(16).Gap(10).Children(func() {
-				ui.Text(c, "界面").FontSize(scaledFont(c, 16)).FontWeight(600)
-				ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "全局字体缩放")
-					ui.NumberInput(c, &s.fontPercent, 50, 200, 10).Label("全局字体缩放百分比")
-					ui.Text(c, "%")
-					action(c, "恢复 100%", s.fontPercent == 100, func() { s.fontPercent = 100 })
+			surfaceCard(ui.Column()).Style(style.Width(style.Fill), style.Padding(16), style.Gap(10)).Children(func() {
+				ui.Text("界面").Style(style.FontSize(scaledFont(16)), style.FontWeight(600))
+				fontPercent := ui.NewSignal(s.fontPercent)
+				ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+					ui.Text("全局字体缩放")
+					ui.NumberInput(fontPercent, 50, 200, 10).Label("全局字体缩放百分比").OnChange(func() {
+						s.fontPercent = fontPercent.Get()
+						a.applyTheme()
+					})
+					ui.Text("%")
+					secondaryButton("恢复 100%").Disabled(func() bool { return fontPercent.Get() == 100 }).OnClick(func() {
+						s.fontPercent = 100
+						fontPercent.Set(100)
+						a.applyTheme()
+					})
 				})
-				ui.Text(c, "缩放应用于所有工作页、设置和关于弹窗。").FontSize(scaledFont(c, 12)).TextColor(theme.TextMuted)
+				ui.Text("缩放应用于所有工作页、设置和关于弹窗。").Style(style.FontSize(scaledFont(12)), style.TextColor(theme.TextMuted))
 			})
-			surfaceCard(ui.Column(c)).FillWidth().Padding(16).Gap(10).Children(func() {
-				ui.Text(c, "运行与性能").FontSize(scaledFont(c, 16)).FontWeight(600)
-				ui.Text(c, "开发调试").FontSize(scaledFont(c, 12)).TextColor(theme.TextMuted)
-				ui.Row(c).Gap(16).Children(func() {
-					ui.Checkbox(c, &s.ShowGUI, "显示 GUI")
-					ui.Checkbox(c, &s.AutoClose, "自动关闭 GUI").Disabled(!s.ShowGUI)
+			surfaceCard(ui.Column()).Style(style.Width(style.Fill), style.Padding(16), style.Gap(10)).Children(func() {
+				ui.Text("运行与性能").Style(style.FontSize(scaledFont(16)), style.FontWeight(600))
+				ui.Text("开发调试").Style(style.FontSize(scaledFont(12)), style.TextColor(theme.TextMuted))
+				showGUI := ui.NewSignal(s.ShowGUI)
+				autoClose := ui.NewSignal(s.AutoClose)
+				ui.Row().Style(style.Gap(16)).Children(func() {
+					ui.Checkbox(showGUI, "显示 GUI").OnChange(func() { s.ShowGUI = showGUI.Get() })
+					ui.Checkbox(autoClose, "自动关闭 GUI").OnChange(func() { s.AutoClose = autoClose.Get() }).Disabled(func() bool { return !showGUI.Get() })
 				})
-				ui.Text(c, "本地读取与计算").FontSize(scaledFont(c, 12)).TextColor(theme.TextMuted)
-				ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "线程数")
-					n := float64(s.threads)
-					ui.NumberInput(c, &n, 1, float64(s.maxThreads), 1).Label("读取与计算线程数").OnChange(func() { a.setThreads(int(n)) })
-					ui.Text(c, fmt.Sprintf("自动：%d　最大：%d", s.autoThreads, s.maxThreads)).TextColor(theme.TextMuted)
-					action(c, "恢复自动", s.threads == s.autoThreads, func() { a.setThreads(s.autoThreads) })
+				ui.Text("本地读取与计算").Style(style.FontSize(scaledFont(12)), style.TextColor(theme.TextMuted))
+				threads := ui.NewSignal(float64(s.threads))
+				ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+					ui.Text("线程数")
+					ui.NumberInput(threads, 1, float64(s.maxThreads), 1).Label("读取与计算线程数").OnChange(func() { a.setThreads(int(threads.Get())) })
+					ui.Textf("自动：%d　最大：%d", s.autoThreads, s.maxThreads).Style(style.TextColor(theme.TextMuted))
+					secondaryButton("恢复自动").Disabled(func() bool { return threads.Get() == float64(s.autoThreads) }).OnClick(func() {
+						a.setThreads(s.autoThreads)
+						threads.Set(float64(s.threads))
+					})
 				})
 			})
 		})
