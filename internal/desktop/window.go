@@ -9,7 +9,9 @@ import (
 	"time"
 )
 
-func Run(author, licenses string, icon []byte) error {
+const titleBarHeight = 40
+
+func Run(author, licenses string, icon, titleIcon []byte) error {
 	h, exists, e := cadence.Instance()
 	if e != nil {
 		return e
@@ -19,6 +21,10 @@ func Run(author, licenses string, icon []byte) error {
 	}
 	defer windows.CloseHandle(h)
 	a := New(author, licenses)
+	a.titleIcon, e = ui.ParseSVG(titleIcon)
+	if e != nil {
+		return fmt.Errorf("解析标题栏图标：%w", e)
+	}
 	mygo.App.WhenReady(func() {
 		if active, e := cadence.WriterActive(); active || e != nil {
 			msg := "上一次 Cadence 任务仍可能写入文件。请等对应进程结束后再打开本程序。"
@@ -29,7 +35,12 @@ func Run(author, licenses string, icon []byte) error {
 			mygo.App.Quit()
 			return
 		}
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: Title, Content: ui.View(a.View), Width: 1060, Height: 1110, MinWidth: 850, MinHeight: 490})
+		a.win = mygo.NewWindow(mygo.WindowOptions{
+			Title: Title, Content: ui.View(a.View), BackgroundColor: windowBackground,
+			Width: 1060, Height: 1110, MinWidth: 850, MinHeight: 490,
+			TitleBarStyle: mygo.TitleBarHidden, TitleBarHeight: titleBarHeight,
+		})
+		a.win.SetWindowButtonsTheme(mygo.ThemeLight)
 		if len(icon) > 0 {
 			_ = a.win.SetIcon(icon)
 		}

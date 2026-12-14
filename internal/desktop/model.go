@@ -54,6 +54,7 @@ type page struct {
 }
 type App struct {
 	win                  *mygo.Window
+	titleIcon            *ui.SVG
 	tab                  *ui.Signal[int]
 	pages                [len(workTabs)]*page
 	claims               files.Claims

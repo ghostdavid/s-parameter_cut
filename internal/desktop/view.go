@@ -12,11 +12,13 @@ import (
 	ts "snp_ports_modify_go/internal/touchstone"
 )
 
+const windowBackground = "#f2f5f6"
+
 var theme = func() *ui.Theme {
 	t := *ui.LightTheme()
 	t.Font = "Microsoft YaHei UI"
 	t.FontSize = 14
-	t.Background = s.Hex("#f2f5f6")
+	t.Background = s.Hex(windowBackground)
 	t.Surface = s.Hex("#ffffff")
 	t.SurfaceHover = s.Hex("#e8eff1")
 	t.SurfacePressed = s.Hex("#d6e4e8")
@@ -52,9 +54,30 @@ func defaultLogHeight() float32 {
 
 func (a *App) View() {
 	a.applyTheme()
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(14, 18), s.Gap(8)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Background)).Children(func() {
+		a.titleBar()
+		a.workspace()
+	})
+}
+
+func (a *App) titleBar() {
+	controls := ui.Current().TitleBar()
+	ui.Row().DragWindow().Style(
+		s.Width(s.Fill), s.Align(s.Center), s.Gap(6), s.NoShrink(true),
+		s.Dynamic(func() s.Attr {
+			bar := controls.Get()
+			return s.Of(s.MinHeight(max(bar.Height, titleBarHeight)), s.Padding(0, bar.Right+14, 0, bar.Left+15))
+		}),
+	).Children(func() {
+		ui.Image(a.titleIcon).Style(s.Width(24), s.Height(24), s.NoShrink(true))
+		ui.Text(Title).Style(s.FontWeight(600), s.SingleLine(true), s.MinWidth(0))
+	})
+}
+
+func (a *App) workspace() {
+	ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Padding(0, 18, 14), s.Gap(8)).Children(func() {
 		tabs := ui.TabsBase(a.tab)
-		tabs.List.Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+		tabs.List.Style(s.Width(s.Fill), s.Gap(4), s.BorderWidth(0, 0, 1, 0), s.BorderColor(theme.Border)).Children(func() {
 			for i, label := range workTabs {
 				a.tabLabel(tabs, i, label)
 			}

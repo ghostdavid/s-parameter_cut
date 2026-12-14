@@ -14,6 +14,9 @@ import (
 //go:embed assets/icon.png
 var icon []byte
 
+//go:embed assets/portcut.svg
+var titleIcon []byte
+
 //go:embed mygo.json
 var manifest []byte
 
@@ -34,7 +37,7 @@ func main() {
 	if err := writeLicenses(&licenses); err != nil {
 		log.Fatal(err)
 	}
-	if err := desktop.Run(credit(), strings.ReplaceAll(licenses.String(), "\r\n", "\n"), icon); err != nil {
+	if err := desktop.Run(credit(), strings.ReplaceAll(licenses.String(), "\r\n", "\n"), icon, titleIcon); err != nil {
 		log.Fatal(err)
 	}
 }
