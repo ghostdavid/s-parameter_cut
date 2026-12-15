@@ -2,7 +2,7 @@
 
 ## 概况与交付
 
-`snpcut_sigrity` v4.5.8 是 Windows x64 中文桌面应用。英文名由 `mygo.json` 的 `name` 指定，`slug` 与 `identifier` 用于保留原应用标识。v4.0.0 从 Python 版 `snp_ports_modify` v3.7.0 迁移，Go 负责原生界面、文件扫描与写回、排序、作业规划、调度和监控。技术基线见 `go.mod`：Go 1.27.3、MyGo v1.0.0-beta.12、`golang.org/x/sys` v0.50.0。UI 使用 MyGo `ui.View`，没有 Web 前端。
+`snpcut_sigrity` v4.5.9 是 Windows x64 中文桌面应用。英文名由 `mygo.json` 的 `name` 指定，`slug` 与 `identifier` 用于保留原应用标识。v4.0.0 从 Python 版 `snp_ports_modify` v3.7.0 迁移，Go 负责原生界面、文件扫描与写回、排序、作业规划、调度和监控。技术基线见 `go.mod`：Go 1.27.3、MyGo v1.0.0-beta.12、`golang.org/x/sys` v0.50.0。UI 使用 MyGo `ui.View`，没有 Web 前端。
 
 四个工作页依次为端口注释转换、端口批量裁切、端口自由切和端口顺序调整；最右侧是本次启动的全局设置页。源码启动与公开构建见 [README](README.md)。自 v4.1.0 起每个版本目录只交付一个可单独复制的 EXE。
 
@@ -25,7 +25,8 @@
 
 ### 构建与验证
 
-- 构建只通过 `pwsh -NoProfile -File .\build.ps1`，不保留或使用 `build.bat` 等 CMD 入口。默认本地分支读取 `.local/author.txt`（UTF-8 单行或空白），启用 `portcut_local`，在 `.local/build` 的独立暂存目录设置临时目录和 Go 构建缓存，产物放 `.local/dist`。未经明确要求不得使用 `-Public` 或写入根目录 `dist` / `build`。
+- 构建只通过 `pwsh -NoProfile -File .\build.ps1`，不保留或使用 `build.bat` 等 CMD 入口。默认本地分支读取 `.local/author.txt`（UTF-8 单行或空白），启用 `portcut_local`，产物放 `.local/dist`。未经明确要求不得使用 `-Public` 或写入根目录 `dist` / `build`。
+- 开发和审核时检查增量构建：本地与公开构建分别复用 `.local/build/go-cache` 和 `build/go-cache`，仅清理本次独立暂存目录，使用 Go 默认并行度。修复缓存问题时用同一源码和参数连续构建两次，对比脚本输出的阶段和总耗时。MyGo 运行期间每 30 秒打印进程、累计 CPU 时间、写入量与线程等待状态，供排查停滞。
 - 脚本用 `-mod=readonly` 和 `go tool mygo build -platform windows/amd64 -skip-installer`，核对包中只有预期程序和可选 `.mygo-files`。同版本旧目录发现链接、子目录或意外文件即停止；正常替换先移走旧目录，发布失败尝试恢复。构建结束即停止，只报告构建命令本身的结果，不启动产物、不运行测试、不做文件检查、截图、哈希核对或端到端核验。
 - 静态审核可用 `gofmt -l`、`go vet -mod=readonly ./...`、`go tool mygo vet .`、`go mod verify`，以及 Python AST 和 PowerShell 语法解析。仓库目前没有 Go 测试文件。单独要求标准测试时，运行 `go test ./...`、`go tool mygo vet .`，并在输入副本上核验转换、裁切和排序。禁止为测试构造或运行原本不存在的 EXE，也不得让应用指向替身。缺少真实、获授权的 Cadence 程序时，跳过依赖它的联调，标注「缺少真实 Cadence，未验证」。
 - 仅在明确要求更新 README 图时，从当版无署名原生窗口后台捕获四个工作页和设置页的客户区，保留应用内标题行，不带系统边框或桌面。使用空工作页和通用示例路径，避免暴露业务数据、安装目录和用户名。
