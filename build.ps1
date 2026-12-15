@@ -27,7 +27,7 @@ if (-not $go) {
     $go = Get-Command go -ErrorAction Stop
 }
 $config = Get-Content -Raw -LiteralPath mygo.json | ConvertFrom-Json
-$label = "$(Split-Path -Leaf $PSScriptRoot)-v$($config.version)"
+$label = "$($config.name)-v$($config.version)"
 $env:GOFLAGS = '-mod=readonly'
 Remove-Item Env:MYGO_LDFLAGS,Env:MYGO_INSPECTOR -ErrorAction SilentlyContinue
 if ($Public) {

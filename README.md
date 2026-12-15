@@ -141,6 +141,6 @@ go run .
 pwsh -NoProfile -File .\build.ps1 -Public
 ```
 
-公开构建会复用 `build/go-cache` 中的 Go 编译缓存。保留该目录可加快后续打包。脚本会显示缓存位置、MyGo 构建耗时和总耗时。
+公开构建会复用 `build/go-cache` 中的 Go 编译缓存。保留该目录可加快后续打包。脚本会显示缓存位置、MyGo 构建耗时和总耗时。本地与公开构建的发行目录和 EXE 基本名均为 `<英文名>-v<版本>`，英文名与版本均读取 `mygo.json`。
 
 本项目在 Python 版 `snp_ports_modify` 的基础上将桌面程序和本地处理重写为 Go。项目使用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans)，正式条款见 [LICENSE](LICENSE)。[第三方组件](third_party/) 仍按各自许可证提供。

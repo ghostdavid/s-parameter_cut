@@ -6,7 +6,7 @@
 
 四个工作页依次为端口注释转换、端口批量裁切、端口自由切和端口顺序调整；最右侧是本次启动的全局设置页。源码启动与公开构建见 [README](README.md)。自 v4.1.0 起每个版本目录只交付一个可单独复制的 EXE。
 
-`mygo.json` 提供英文名、版本、图标和 Windows 产品信息。`main.go` 读取内嵌清单设置应用名和版本；窗口标题来自 `desktop.Title`，须与 `windows.displayName` 一致。发行目录名和 EXE 基本名取 `<项目文件夹原名>-v<版本>`。Go 模块名及默认入口缓存目录仍使用 `snp_ports_modify_go`。版本变化同步清单、README 和本节。
+`mygo.json` 提供英文名、版本、图标和 Windows 产品信息。`main.go` 读取内嵌清单设置应用名和版本；窗口标题来自 `desktop.Title`，须与 `windows.displayName` 一致。发行目录名和 EXE 基本名取 `<英文名>-v<版本>`，英文名与版本均读取 `mygo.json`。Go 模块名及默认入口缓存目录仍使用 `snp_ports_modify_go`。版本变化同步清单、README 和本节。
 
 ## 规则与限制
 
