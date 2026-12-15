@@ -2,7 +2,7 @@
 
 ## 概况与交付
 
-`portcut_sigrity` v4.5.10 是 Windows x64 中文桌面应用。英文名由 `mygo.json` 的 `name` 指定，`slug` 与 `identifier` 用于保留原应用标识。v4.0.0 从 Python 版 `snp_ports_modify` v3.7.0 迁移，Go 负责原生界面、文件扫描与写回、排序、作业规划、调度和监控。技术基线见 `go.mod`：Go 1.27.3、MyGo v1.0.0-beta.12、`golang.org/x/sys` v0.50.0。UI 使用 MyGo `ui.View`，没有 Web 前端。
+`s-parameter_cut` v4.5.11 是 Windows x64 中文桌面应用。英文名由 `mygo.json` 的 `name` 指定，`slug` 与 `identifier` 用于保留原应用标识。v4.0.0 从 Python 版 `snp_ports_modify` v3.7.0 迁移，Go 负责原生界面、文件扫描与写回、排序、作业规划、调度和监控。技术基线见 `go.mod`：Go 1.27.3、MyGo v1.0.0-beta.12、`golang.org/x/sys` v0.50.0。UI 使用 MyGo `ui.View`，没有 Web 前端。
 
 四个工作页依次为端口注释转换、端口批量裁切、端口自由切和端口顺序调整；最右侧是本次启动的全局设置页。源码启动与公开构建见 [README](README.md)。自 v4.1.0 起每个版本目录只交付一个可单独复制的 EXE。
 
