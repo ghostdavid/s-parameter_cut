@@ -412,20 +412,15 @@ func (a *App) portList(p *page, d *document, right bool) {
 }
 
 func (a *App) journal(p *page) {
-	ui.Dynamic(func() {
-		p.logRevision.Get()
-		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(4)).Children(func() {
-			surfaceCard(ui.Column()).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(8, 12), s.Gap(6), s.Background(s.Hex("#000000"))).Children(func() {
-				sectionTitle("状态日志").Style(s.TextColor(s.Hex("#ffffff")))
-				scrollPane(func() ui.Element {
-					rows := make([]int, len(p.logs))
-					for i := range rows {
-						rows[i] = i
-					}
-					return ui.List(rows, func(i int) int { return i }, func(i int, _ ui.ListRow) {
-						ui.Text(p.logs[i]).Style(s.NoWrap(true), s.Padding(2, 8), s.FontSize(scaledFont(13)), s.TextColor(s.Hex("#ffffff")))
-					}).FollowEnd().RowWidth(scaledFont(p.logWidth)).Style(s.Padding(0, theme.ScrollbarStyle.TrackWidth, theme.ScrollbarStyle.TrackWidth, 0)).Element
-				})
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(4)).Children(func() {
+		surfaceCard(ui.Column()).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(8, 12), s.Gap(6), s.Background(s.Hex("#000000"))).Children(func() {
+			sectionTitle("状态日志").Style(s.TextColor(s.Hex("#ffffff")))
+			scrollPane(func() ui.Element {
+				rows := func() []logLine { p.logRevision.Get(); return p.logs }
+				width := func() float64 { p.logRevision.Get(); return float64(scaledFont(p.logWidth)) }
+				return ui.List(rows, func(line logLine) int { return line.id }, func(line logLine, _ ui.ListRow) {
+					ui.Text(line.text).Style(s.NoWrap(true), s.Padding(2, 8), s.FontSize(scaledFont(13)), s.TextColor(s.Hex("#ffffff")))
+				}).FollowEnd().RowWidth(width).Style(s.Padding(0, theme.ScrollbarStyle.TrackWidth, theme.ScrollbarStyle.TrackWidth, 0)).Element
 			})
 		})
 	})

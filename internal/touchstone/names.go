@@ -149,4 +149,18 @@ func SortOrder(names []string, netFirst bool, fields []string) ([]int, error) {
 	})
 	return order, nil
 }
+func NamesOK(names []string, cut bool) error {
+	seen := make(map[string]int, len(names))
+	for i, name := range names {
+		if first, ok := seen[name]; ok {
+			return fmt.Errorf("主表第 %d、%d 个端口完整名重复：%s", first+1, i+1, name)
+		}
+		if cut && strings.Contains(name, ",") {
+			return fmt.Errorf("第 %d 个端口名称含英文逗号，无法裁切：%s", i+1, name)
+		}
+		seen[name] = i
+	}
+	return nil
+}
+
 func placeholder(i int) string { return "Port" + strconv.Itoa(i) + "::" }

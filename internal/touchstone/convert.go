@@ -127,6 +127,11 @@ func Inspect(path string, verify, clean bool) (*Preview, error) {
 	if e == nil {
 		p.Text = "!Generated from:\n! " + strings.Join(names, "\n! ")
 		_, _, e = p.draft(p.Text)
+		if e == nil {
+			if err := NamesOK(names, false); err != nil {
+				p.Note += "\n请修改草稿：" + err.Error()
+			}
+		}
 	}
 	if e != nil {
 		p.Text = p.Original
@@ -188,11 +193,21 @@ func (p *Preview) draft(text string) ([]string, []string, error) {
 	return ls, names, nil
 }
 func (p *Preview) CheckDraft(text string) error {
+	if p.Mode == Simplify {
+		_, names, err := p.newHeader(text)
+		if err != nil {
+			return err
+		}
+		return NamesOK(names, false)
+	}
 	if p.Mode != Convert {
 		return nil
 	}
-	_, _, e := p.draft(text)
-	return e
+	_, names, e := p.draft(text)
+	if e != nil {
+		return e
+	}
+	return NamesOK(names, false)
 }
 func (p *Preview) newHeader(text string) (string, []string, error) {
 	var b strings.Builder
@@ -364,6 +379,9 @@ func (p *Preview) Write(text string) (bool, error) {
 	}
 	h, names, e := p.newHeader(text)
 	if e != nil {
+		return false, e
+	}
+	if e = NamesOK(names, false); e != nil {
 		return false, e
 	}
 	f, e := os.Open(p.Path)

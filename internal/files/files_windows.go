@@ -87,18 +87,35 @@ func CheckPath(p string, optional bool) error {
 	}
 	return nil
 }
-func CheckTarget(p string) error {
+func Target(p string) (*Stamp, error) {
 	if e := CheckPath(p, true); e != nil {
-		return e
+		return nil, e
 	}
 	s, e := Snapshot(p)
 	if os.IsNotExist(e) {
-		return nil
+		return nil, nil
 	}
 	if e != nil {
-		return e
+		return nil, e
 	}
-	return s.Writable(p)
+	if e = s.Writable(p); e != nil {
+		return nil, e
+	}
+	return &s, nil
+}
+func CheckTarget(p string) error {
+	_, err := Target(p)
+	return err
+}
+func CheckExpected(path string, want *Stamp) error {
+	got, err := Target(path)
+	if err != nil {
+		return err
+	}
+	if got == nil && want == nil || got != nil && want != nil && *got == *want {
+		return nil
+	}
+	return fmt.Errorf("文件已新增、删除或修改，请重新加载或核对后重试：%s", path)
 }
 func (s Stamp) Writable(p string) error {
 	if s.Links != 1 || s.High|s.Low == 0 {

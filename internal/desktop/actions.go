@@ -3,7 +3,6 @@ package desktop
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -200,7 +199,7 @@ func (a *App) run(p *page) {
 				}
 			}
 		}
-		var overwrite string
+		var overwrite []string
 		if err == nil {
 			err = a.pool.do(func() error {
 				targets, e := plan.Check(inputs)
@@ -210,12 +209,9 @@ func (a *App) run(p *page) {
 				if e = a.claims.Reserve(id, nil, targets); e != nil {
 					return e
 				}
-				if id == 2 {
-					out := plan.Jobs[0].Outputs[0].File
-					if _, e := os.Stat(out); e == nil {
-						overwrite = out
-					} else if !os.IsNotExist(e) {
-						return e
+				for _, path := range targets {
+					if plan.Targets[path] != nil {
+						overwrite = append(overwrite, path)
 					}
 				}
 				return nil
@@ -230,10 +226,19 @@ func (a *App) run(p *page) {
 				a.release(p)
 				return
 			}
-			if overwrite != "" && !a.confirm("覆盖已有裁切结果？", overwrite, "覆盖结果") {
-				p.log("已取消覆盖")
-				a.release(p)
-				return
+			if len(overwrite) > 0 {
+				detail := fmt.Sprintf("本批可能覆盖 %d 个已有结果或裁切缓存：\n%s", len(overwrite), strings.Join(overwrite[:min(8, len(overwrite))], "\n"))
+				if len(overwrite) > 8 {
+					for _, path := range overwrite {
+						p.log("待覆盖：" + path)
+					}
+					detail += fmt.Sprintf("\n另有 %d 个。取消可返回查看日志。", len(overwrite)-8)
+				}
+				if !a.confirm("确认覆盖已有文件？", detail, "覆盖并执行") {
+					p.log("已取消整批任务")
+					a.release(p)
+					return
+				}
 			}
 			ctx, cancel := context.WithCancel(context.Background())
 			p.stop = cancel

@@ -29,6 +29,8 @@ type document struct {
 	draft       string
 	order       []int
 	portLabels  []string
+	portWidths  []float32
+	portFont    float32
 	width       float32
 }
 
@@ -41,13 +43,15 @@ type page struct {
 	hit, miss                                 string
 	clean, verify, matchCase                  bool
 	keywords, baseline, csv, priority, fields string
+	csvStamp                                  *files.Stamp
 	left, logHeight                           float32
 	logAuto                                   bool
 	revision, logRevision                     *ui.Signal[int]
 	chosen                                    *ui.Set[int]
 	anchor                                    int
 	cursor                                    *ui.Signal[int]
-	logs                                      []string
+	logs                                      []logLine
+	logSeq                                    int
 	logWidth                                  float32
 	busy                                      bool
 	stop                                      context.CancelFunc
@@ -78,10 +82,28 @@ func New(author, licenses string) *App {
 func (p *page) refresh() {
 	p.revision.Update(func(n int) int { return n + 1 })
 }
+
+type logLine struct {
+	id    int
+	text  string
+	width float32
+}
+
+const maxLogLines = 4096
+
 func (p *page) log(s string) {
-	for _, line := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
-		p.logs = append(p.logs, line)
-		p.logWidth = max(p.logWidth, lineWidth(line))
+	for line := range strings.SplitSeq(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
+		if len(p.logs) == maxLogLines {
+			p.logs = slices.Clone(p.logs[maxLogLines/8:])
+			p.logWidth = 0
+			for _, row := range p.logs {
+				p.logWidth = max(p.logWidth, row.width)
+			}
+		}
+		p.logSeq++
+		width := lineWidth(line)
+		p.logs = append(p.logs, logLine{p.logSeq, strings.Clone(line), width})
+		p.logWidth = max(p.logWidth, width)
 	}
 	p.logRevision.Update(func(n int) int { return n + 1 })
 }
@@ -189,7 +211,7 @@ func readDoc(path string, id int, verify, clean bool, priority, fields string) (
 		if e != nil {
 			return nil, e
 		}
-		if e = jobs.NamesOK(s.Names, id != 3); e != nil {
+		if e = ts.NamesOK(s.Names, id != 3); e != nil {
 			return nil, e
 		}
 		d.scan = s
@@ -316,12 +338,13 @@ func (a *App) openCSV(p *page) {
 	path := paths[0]
 	go func() {
 		var text string
+		var stamp *files.Stamp
 		e := a.pool.do(func() error {
 			if e := a.claims.Reserve(p.id, paths, nil); e != nil {
 				return e
 			}
 			var err error
-			text, err = jobs.ReadCSV(path)
+			text, stamp, err = jobs.ReadCSV(path)
 			return err
 		})
 		a.win.Update(func() {
@@ -335,7 +358,7 @@ func (a *App) openCSV(p *page) {
 			}
 			p.keywords = text
 			p.baseline = text
-			p.csv = path
+			p.csv, p.csvStamp = path, stamp
 			p.log("已加载 CSV：" + path)
 		})
 	}()
@@ -369,23 +392,49 @@ func (a *App) saveCSV(p *page) {
 	if !p.begin() {
 		return
 	}
-	text := p.keywords
+	text, expected, fresh := p.keywords, p.csvStamp, p.csv == ""
 	go func() {
 		e := a.pool.do(func() error {
 			if e := a.claims.Reserve(p.id, nil, []string{path}); e != nil {
 				return e
 			}
-			return jobs.SaveCSV(path, text, dirs)
-		})
-		a.win.Update(func() {
-			defer a.release(p)
-			if e != nil {
-				p.log(e.Error())
-				return
+			if fresh {
+				var err error
+				expected, err = files.Target(path)
+				return err
 			}
-			p.csv, p.baseline = path, text
-			p.log("已保存：" + path)
+			return nil
 		})
+		write := func() {
+			var saved *files.Stamp
+			err := a.pool.do(func() error {
+				var err error
+				saved, err = jobs.SaveCSV(path, text, dirs, expected)
+				return err
+			})
+			a.win.Update(func() {
+				defer a.release(p)
+				if err != nil {
+					p.log(err.Error())
+					return
+				}
+				p.csv, p.baseline, p.csvStamp = path, text, saved
+				p.log("已保存：" + path)
+			})
+		}
+		if e != nil {
+			a.win.Update(func() { p.log(e.Error()); a.release(p) })
+		} else if fresh && expected != nil {
+			a.win.Update(func() {
+				if !a.confirm("覆盖已有 CSV？", path, "覆盖") {
+					a.release(p)
+					return
+				}
+				go write()
+			})
+		} else {
+			write()
+		}
 	}()
 }
 func moveRows(order, rows []int, to int) []int {

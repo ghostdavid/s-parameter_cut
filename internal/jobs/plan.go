@@ -1,10 +1,10 @@
 package jobs
 
 import (
-	"bufio"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -25,14 +25,15 @@ type Output struct {
 	Order   []string `json:"order,omitempty"`
 }
 type Job struct {
-	Source  string   `json:"source"`
-	Names   []string `json:"names"`
-	Outputs []Output `json:"outputs"`
-	stamp   files.Stamp
+	Source  string      `json:"source"`
+	Names   []string    `json:"names"`
+	Outputs []Output    `json:"outputs"`
+	Stamp   files.Stamp `json:"stamp"`
 }
 type Plan struct {
-	Jobs  []Job `json:"jobs"`
-	Close bool  `json:"close"`
+	Jobs    []Job                   `json:"jobs"`
+	Close   bool                    `json:"close"`
+	Targets map[string]*files.Stamp `json:"targets"`
 }
 
 func (p Plan) ASCII() ([]byte, error) {
@@ -77,53 +78,76 @@ func CSV(text string) string {
 	}
 	return strings.Join(rows, "\n")
 }
-func ReadCSV(path string) (string, error) {
+func ReadCSV(path string) (string, *files.Stamp, error) {
 	if !strings.EqualFold(filepath.Ext(path), ".csv") {
-		return "", errors.New("请选择 CSV 文件")
+		return "", nil, errors.New("请选择 CSV 文件")
 	}
-	b, e := os.ReadFile(path)
-	if e != nil {
-		return "", e
+	f, err := os.Open(path)
+	if err != nil {
+		return "", nil, err
+	}
+	defer f.Close()
+	stamp, err := files.Handle(f)
+	if err != nil {
+		return "", nil, err
+	}
+	b, err := io.ReadAll(f)
+	if err != nil {
+		return "", nil, err
+	}
+	if err = stamp.Check(path); err != nil {
+		return "", nil, err
 	}
 	if !utf8.Valid(b) {
-		return "", errors.New("CSV 不是 UTF-8")
+		return "", nil, errors.New("CSV 不是 UTF-8")
 	}
-	return CSV(strings.TrimPrefix(string(b), "\ufeff")), nil
+	return CSV(strings.TrimPrefix(string(b), "\ufeff")), &stamp, nil
 }
-func SaveCSV(path, text string, dirs []string) error {
+func SaveCSV(path, text string, dirs []string, expected *files.Stamp) (*files.Stamp, error) {
 	if !strings.EqualFold(filepath.Ext(path), ".csv") || !slices.ContainsFunc(dirs, func(d string) bool { return files.PathKey(d) == files.PathKey(filepath.Dir(path)) }) {
-		return errors.New("新 CSV 必须保存在已选 S 参数目录中，并使用 .csv 后缀")
+		return nil, errors.New("新 CSV 必须保存在已选 S 参数目录中，并使用 .csv 后缀")
 	}
-	if e := files.CheckTarget(path); e != nil {
-		return e
+	if err := files.CheckExpected(path, expected); err != nil {
+		return nil, err
 	}
-	f, e := os.CreateTemp(filepath.Dir(path), ".csv-*")
-	if e != nil {
-		return e
+	f, err := os.CreateTemp(filepath.Dir(path), ".csv-*")
+	if err != nil {
+		return nil, err
 	}
 	defer os.Remove(f.Name())
 	defer f.Close()
-	w := bufio.NewWriter(f)
 	content := CSV(text)
 	if content != "" {
 		content += "\n"
 	}
-	if _, e = w.WriteString("\ufeff" + content); e != nil {
-		return e
+	content = "\ufeff" + content
+	if _, err = f.WriteString(content); err != nil {
+		return nil, err
 	}
-	if e = w.Flush(); e != nil {
-		return e
+	if err = f.Sync(); err != nil {
+		return nil, err
 	}
-	if e = f.Sync(); e != nil {
-		return e
+	if err = f.Close(); err != nil {
+		return nil, err
 	}
-	if e = f.Close(); e != nil {
-		return e
+	if err = files.CheckExpected(path, expected); err != nil {
+		return nil, err
 	}
-	if e = files.CheckTarget(path); e != nil {
-		return e
+	if err = files.Move(f.Name(), path, expected != nil); err != nil {
+		return nil, err
 	}
-	return files.Move(f.Name(), path, true)
+	stamp, err := files.Snapshot(path)
+	if err != nil {
+		return nil, err
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	if string(b) != content {
+		return nil, errors.New("CSV 保存后内容已变化，请重新加载")
+	}
+	return &stamp, stamp.Check(path)
 }
 func base(s string) string { return strings.TrimSuffix(s, filepath.Ext(s)) }
 func suffix(n int) string {
@@ -133,17 +157,7 @@ func suffix(n int) string {
 	return "_reduction" + strconv.Itoa(n)
 }
 func Sidecar(out string) string { return base(out) + ".ckt" }
-func NamesOK(names []string, cut bool) error {
-	seen := map[string]bool{}
-	for _, n := range names {
-		if seen[n] || cut && strings.Contains(n, ",") {
-			return fmt.Errorf("名称重复或不能唯一指定端口：%s", n)
-		}
-		seen[n] = true
-	}
-	return nil
-}
-func newJob(s *ts.Scan) Job { return Job{Source: s.Path, Names: s.Names, stamp: s.Stamp} }
+func newJob(s *ts.Scan) Job     { return Job{Source: s.Path, Names: s.Names, Stamp: s.Stamp} }
 func (j *Job) add(stem string, matches []bool, hit, miss string) error {
 	if !slices.Contains(States, hit) || !slices.Contains(States, miss) {
 		return errors.New("端口属性无效")
@@ -171,7 +185,7 @@ var badName = regexp.MustCompile(`[\\/:*?"<>|]`)
 
 func Keywords(s *ts.Scan, groups [][]string, hit, miss string, exactCase bool) (Job, []string, error) {
 	j := newJob(s)
-	if e := NamesOK(s.Names, true); e != nil {
+	if e := ts.NamesOK(s.Names, true); e != nil {
 		return j, nil, e
 	}
 	var notes []string
@@ -214,7 +228,7 @@ func Keywords(s *ts.Scan, groups [][]string, hit, miss string, exactCase bool) (
 }
 func Free(s *ts.Scan, selected []int, hit, miss string) (Job, error) {
 	j := newJob(s)
-	if e := NamesOK(s.Names, true); e != nil {
+	if e := ts.NamesOK(s.Names, true); e != nil {
 		return j, e
 	}
 	if len(selected) == 0 {
@@ -239,7 +253,7 @@ func Free(s *ts.Scan, selected []int, hit, miss string) (Job, error) {
 }
 func Reorder(s *ts.Scan, order []int) (Job, error) {
 	j := newJob(s)
-	if e := NamesOK(s.Names, false); e != nil {
+	if e := ts.NamesOK(s.Names, false); e != nil {
 		return j, e
 	}
 	if len(s.Names) != len(order) {
@@ -257,13 +271,18 @@ func Reorder(s *ts.Scan, order []int) (Job, error) {
 	j.Outputs = []Output{{File: base(j.Source) + "_reorderport" + filepath.Ext(j.Source), Order: names}}
 	return j, nil
 }
-func (p Plan) Check(inputs []string) ([]string, error) {
+func (p *Plan) Check(inputs []string) ([]string, error) {
 	var targets []string
+	first := p.Targets == nil
+	snapshots := make(map[string]*files.Stamp)
 	for _, j := range p.Jobs {
 		if e := files.CheckPath(j.Source, false); e != nil {
 			return nil, e
 		}
-		if e := j.stamp.Check(j.Source); e != nil {
+		if e := j.Stamp.Writable(j.Source); e != nil {
+			return nil, e
+		}
+		if e := j.Stamp.Check(j.Source); e != nil {
 			return nil, e
 		}
 		for _, o := range j.Outputs {
@@ -274,8 +293,17 @@ func (p Plan) Check(inputs []string) ([]string, error) {
 				if files.PathKey(filepath.Dir(v)) != files.PathKey(filepath.Dir(j.Source)) {
 					return nil, fmt.Errorf("目标不在源文件目录：%s", v)
 				}
-				if e := files.CheckTarget(v); e != nil {
-					return nil, e
+				if first {
+					stamp, err := files.Target(v)
+					if err != nil {
+						return nil, err
+					}
+					if v == Sidecar(o.File) && stamp != nil {
+						return nil, fmt.Errorf("请先移走已有的同名 .ckt 文件，整批未启动：%s", v)
+					}
+					snapshots[v] = stamp
+				} else if err := files.CheckExpected(v, p.Targets[v]); err != nil {
+					return nil, err
 				}
 				targets = append(targets, v)
 			}
@@ -286,6 +314,9 @@ func (p Plan) Check(inputs []string) ([]string, error) {
 	}
 	if e := files.Distinct(append(slices.Clone(inputs), targets...)); e != nil {
 		return nil, e
+	}
+	if first {
+		p.Targets = snapshots
 	}
 	return targets, nil
 }
