@@ -1,6 +1,6 @@
-# S参数端口后处理 for Cadence Sigrity
+# S参数端口裁切
 
-`snpcut_sigrity` · **v4.5.6** · Windows x64
+`snpcut_sigrity` · **v4.5.8** · Windows x64
 
 处理 Touchstone（`.sNp`）文件时，先按目标选工作页：
 

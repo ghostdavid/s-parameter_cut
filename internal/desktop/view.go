@@ -77,7 +77,7 @@ func (a *App) titleBar() {
 func (a *App) workspace() {
 	ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Padding(0, 18, 14), s.Gap(8)).Children(func() {
 		tabs := ui.TabsBase(a.tab)
-		tabs.List.Style(s.Width(s.Fill), s.Gap(4), s.BorderWidth(0, 0, 1, 0), s.BorderColor(theme.Border)).Children(func() {
+		tabs.List.Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
 			for i, label := range workTabs {
 				a.tabLabel(tabs, i, label)
 			}

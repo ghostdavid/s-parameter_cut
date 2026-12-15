@@ -16,8 +16,7 @@ import (
 	"unicode/utf8"
 )
 
-const shortTitle = "S参数端口后处理"
-const Title = shortTitle + " for Cadence Sigrity"
+const Title = "S参数端口裁切"
 const loadSParams = "加载 S 参数"
 
 var workTabs = [...]string{"端口注释转换", "端口批量裁切", "端口自由切", "端口顺序调整"}
