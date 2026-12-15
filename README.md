@@ -1,6 +1,6 @@
 # S参数端口裁切
 
-`snpcut_sigrity` · **v4.5.9** · Windows x64
+`portcut_sigrity` · **v4.5.10** · Windows x64
 
 处理 Touchstone（`.sNp`）文件时，先按目标选工作页：
 
