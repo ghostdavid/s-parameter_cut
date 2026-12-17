@@ -2,7 +2,7 @@
 
 ## 概况与交付
 
-`s-parameter_cut` v4.5.11 是 Windows x64 中文桌面应用。英文名由 `mygo.json` 的 `name` 指定，`slug` 与 `identifier` 用于保留原应用标识。v4.0.0 从 Python 版 `snp_ports_modify` v3.7.0 迁移，Go 负责原生界面、文件扫描与写回、排序、作业规划、调度和监控。技术基线见 `go.mod`：Go 1.27.3、MyGo v1.0.0-beta.12、`golang.org/x/sys` v0.50.0。UI 使用 MyGo `ui.View`，没有 Web 前端。
+`s-parameter_cut` v4.5.12 是 Windows x64 中文桌面应用。英文名由 `mygo.json` 的 `name` 指定，`slug` 与 `identifier` 用于保留原应用标识。v4.0.0 从 Python 版 `snp_ports_modify` v3.7.0 迁移，Go 负责原生界面、文件扫描与写回、排序、作业规划、调度和监控。技术基线见 `go.mod`：Go 1.27.3、MyGo v1.0.0-beta.12、`golang.org/x/sys` v0.50.0。UI 使用 MyGo `ui.View`，没有 Web 前端。
 
 四个工作页依次为端口注释转换、端口批量裁切、端口自由切和端口顺序调整；最右侧是本次启动的全局设置页。源码启动与公开构建见 [README](README.md)。自 v4.1.0 起每个版本目录只交付一个可单独复制的 EXE。
 
@@ -36,7 +36,8 @@
 ### 窗口、状态和后台工作
 
 - `desktop.Run` 用 Windows 会话命名事件与原版互斥，重复启动唤回现有窗口。新开前检查执行端保护事件。本地任务忙时阻止关闭；外部任务允许用户确认后停止等待并关闭，取消连接不终止 Cadence。
-- `App.pages` 各自保存文档、草稿、选项、选择和日志。所有工作页（含新增页）共享 `App.settings` 和同一可调工作池；设置仅驻内存，启动时重新探测。默认并发为 `min(NumCPU, GOMAXPROCS)`，调整上限不打断已开始的工作。Cadence 路径、入口目录及 GUI 选项按作业取快照。
+- `internal/modules/` 每个工作页独立成包，私有 `page` 维护自身文档、选项、选择和布局；`model.go`、`view.go`、`actions.go` 分别负责状态、界面和操作，专属规划与算法放在同包。页面之间禁止直接或间接依赖，`build.ps1` 用 `go list` 检查传递依赖。新增页实现 `workspace.Page`，只在 `desktop.New` 注册，分配独立 `Session`；主窗口只管导航、装配及关闭协调，公共服务不得按页签序号分派业务。
+- 每页的 `workspace.Session` 单独持有任务状态、取消函数、日志和刷新信号。各页共享文件占用表、可调工作池和全局主题。`settings.State` 仅驻内存，启动时重新探测。默认并发为 `min(NumCPU, GOMAXPROCS)`，调整上限不打断已开始的工作。仅三个外部执行页接收只读的 `Cadence` 配置取值函数，启动作业时获取路径、入口目录及 GUI 选项快照，向 `runner.Run` 传入各自的作业生成函数。
 - Windows Shell 打开和另存对话框由 MyGo 调用。读取、排序、预检和作业准备在后台限流，按输入顺序归集，确认后的注释写回串行执行。通过 `Window.Update` 在窗口线程提交结果。`revision` 刷新工作页，`logRevision` 单独刷新日志。
 - `load` 先核对整批路径、申请读占用，再逐份解析。发生单文件读取错误时，转换和自由切保留旧列表；批量裁切和重排接收通过的文件，`inputs` 仍保留整批原路径。转换页的格式错误可作为不可写预览返回。切换核验或清理选项仅在快照一致、前后均为 `Convert` 时保留草稿。
 
@@ -49,7 +50,7 @@
 
 ### 作业计划与外部执行
 
-- `jobs.Group` 将每行解析为一组，组内取并集，只有 `*` 是通配符。CSV 按组规范化为带 BOM 的 UTF-8，非通用引号 CSV 解析。批量裁切按实际生成的输出编号；自由切名称记录一基原始行号。两者扩展名均按最终 `Port` 数生成。重排保留源文件扩展名和完整名称，排序字段只用于生成排列。
+- `batchcut.group` 将每行解析为一组，组内取并集，只有 `*` 是通配符。CSV 按组规范化为带 BOM 的 UTF-8，非通用引号 CSV 解析。批量裁切按实际生成的输出编号；自由切名称记录一基原始行号。两者扩展名均按最终 `Port` 数生成。重排保留源文件扩展名和完整名称，排序字段只用于生成排列。
 - `files.Distinct` 以忽略大小写的清理路径及可用的卷号、文件 ID 判重。`Claims` 容许跨页共享读取，排斥相互冲突的写入。`Plan.Check` 覆盖输入、SaveAs、裁切网络缓存和结果 `.ckt`，提交准备前再核对一次。
 - `cadence` 仅在实际调用时向所选目录（默认 `%LOCALAPPDATA%\snp_ports_modify_go\cadence`）原子发布按内容命名的入口。复用前逐字节核对，持有只读句柄并拒绝重解析点和硬链接，不依赖 EXE 同目录或当前目录。`-py` 传真实路径，默认附加 `-NoUI`。
 - 启动器在本机回环临时端口接收回连，使用随机密钥、nonce 和 HMAC。入口先认证并校验内嵌业务代码摘要，在内存中编译固定的 `bridge.py`（上限 256 KiB）；用户数据另以 ASCII 转义 JSON 传输（上限 64 MiB）。执行端在接收任务正文前建立保护事件，回报区分接收、API 调用、完成和 GUI 退出。只有同时启用显示及自动关闭 GUI 才请求 `sigrity.exit`。
@@ -72,9 +73,18 @@
 ├── go.mod / go.sum / mygo.json # 模块与工具锁定、版本与分发资源
 ├── build.ps1                   # Windows 单 EXE 打包、暂存和产物检查
 ├── internal/
-│   ├── desktop/                # 窗口与页面、文件加载、操作、设置和工作池
+│   ├── desktop/                # 主窗口、模块注册、页签导航和关于弹窗
+│   ├── modules/
+│   │   ├── conversion/         # 注释预览、草稿、转换及写回调度
+│   │   ├── batchcut/           # CSV、关键词匹配和批量裁切计划
+│   │   ├── freecut/            # 分列选取与自由裁切计划
+│   │   └── reorder/            # 自然排序、拖动及重排计划
+│   ├── components/             # 通用样式、控件和对话框
+│   ├── workspace/              # 页接口、独立会话、日志与并行加载
+│   ├── settings/ / workers/    # 全局设置与可调工作池
+│   ├── runner/                 # 计划汇总、覆盖确认与外部任务调度
 │   ├── touchstone/             # 格式依据、厂商映射、名称解读、预览与写回
-│   ├── jobs/                   # CSV、属性与重排计划、命名和整批预检
+│   ├── jobs/                   # 作业结构、公共裁切属性、命名和整批预检
 │   ├── files/                  # Windows 身份、路径检查、占用和改名
 │   └── cadence/                # 启动与缓存、bootstrap.py 固定入口、bridge.py 内存业务代码
 ├── assets/                     # 标题栏 SVG、窗口和构建图标资源

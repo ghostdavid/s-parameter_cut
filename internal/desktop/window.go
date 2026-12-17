@@ -2,11 +2,13 @@ package desktop
 
 import (
 	"fmt"
+	"time"
+
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/sys/windows"
 	"snp_ports_modify_go/internal/cadence"
-	"time"
+	"snp_ports_modify_go/internal/components"
 )
 
 const titleBarHeight = 40
@@ -36,7 +38,7 @@ func Run(author, licenses string, icon, titleIcon []byte) error {
 			return
 		}
 		a.win = mygo.NewWindow(mygo.WindowOptions{
-			Title: Title, Content: ui.View(a.View), BackgroundColor: windowBackground,
+			Title: Title, Content: ui.View(a.View), BackgroundColor: components.WindowBackground,
 			Width: 1060, Height: 1110, MinWidth: 850, MinHeight: 490,
 			TitleBarStyle: mygo.TitleBarHidden, TitleBarHeight: titleBarHeight,
 		})
@@ -50,22 +52,20 @@ func Run(author, licenses string, icon, titleIcon []byte) error {
 			}
 			external := false
 			for _, p := range a.pages {
-				if p.busy && p.stop == nil {
+				if p.Busy() && !p.External() {
 					event.PreventDefault()
-					a.notify("任务进行中", "请等待本地文件任务完成再关闭窗口。")
+					components.Notify(a.win, "任务进行中", "请等待本地文件任务完成再关闭窗口。")
 					return
 				}
-				external = external || p.stop != nil
+				external = external || p.External()
 			}
-			if external && !a.confirm("停止等待并关闭？", "关闭不会终止 Cadence；外部任务可能仍在写入，请勿修改相关文件。", "停止等待并关闭") {
+			if external && !components.Confirm(a.win, "停止等待并关闭？", "关闭不会终止 Cadence；外部任务可能仍在写入，请勿修改相关文件。", "停止等待并关闭") {
 				event.PreventDefault()
 				return
 			}
 			a.closing = true
 			for _, p := range a.pages {
-				if p.stop != nil {
-					p.stop()
-				}
+				p.StopWaiting()
 			}
 		})
 		done := make(chan struct{})

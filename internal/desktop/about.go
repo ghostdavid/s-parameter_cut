@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"snp_ports_modify_go/internal/components"
 )
 
 const aboutTitle = "关于"
@@ -16,15 +17,15 @@ func (a *App) showAbout() {
 		Title: aboutTitle, Parent: a.win, Modal: true, SkipTaskbar: true,
 		Width: 560, Height: 520, MinWidth: 420, MinHeight: 280,
 		Content: ui.View(func() {
-			a.applyTheme()
+			a.settings.ApplyTheme()
 			ui.Shortcut(0, ui.KeyEscape, closeWindow)
 			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(18), s.Gap(12)).Children(func() {
-				scrollPane(func() ui.Element {
+				components.ScrollPane(func() ui.Element {
 					text := ui.TextAreaBase(ui.NewSignal(body))
 					text.SetTextSelection(0, 0)
-					return text.Label("许可证和第三方调用声明").ReadOnly(true).Style(s.FontSize(scaledFont(13)))
+					return text.Label("许可证和第三方调用声明").ReadOnly(true).Style(s.FontSize(components.ScaledFont(13)))
 				})
-				primaryButton("关闭").Style(s.Width(s.Fill)).AutoFocus().OnClick(closeWindow)
+				components.PrimaryButton("关闭").Style(s.Width(s.Fill)).AutoFocus().OnClick(closeWindow)
 			})
 		}),
 	})

@@ -1,4 +1,4 @@
-package desktop
+package freecut
 
 import (
 	"slices"
@@ -6,6 +6,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"snp_ports_modify_go/internal/components"
 )
 
 func (p *page) choosePort(i int, mods ui.Modifiers) {
@@ -33,11 +34,11 @@ func (p *page) choosePort(i int, mods ui.Modifiers) {
 
 func freePorts(p *page, d *document) {
 	c := ui.Current()
-	listPane(d == nil || len(d.portLabels) == 0, func() ui.Element {
-		track := theme.ScrollbarStyle.TrackWidth
+	components.ListPane(d == nil || len(d.portLabels) == 0, func() ui.Element {
+		track := components.Theme.ScrollbarStyle.TrackWidth
 		scroll := ui.NewScrollState()
 		list := ui.ScrollView().TrackScroll(scroll).Style(s.Overflow(s.ScrollX), s.Padding(0, track, track, 0)).
-			Role(ui.RoleList).Label("端口注释列表").Multiselectable(true).Focusable().Disabled(p.busy)
+			Role(ui.RoleList).Label("端口注释列表").Multiselectable(true).Focusable().Disabled(p.Busy())
 		if d == nil || len(d.portLabels) == 0 {
 			return list
 		}
@@ -138,9 +139,9 @@ func freePorts(p *page, d *document) {
 									return s.Attr{}
 								}
 								if p.cursor.Get() == i && list.FocusVisible() {
-									return s.Background(theme.SurfaceHover)
+									return s.Background(components.Theme.SurfaceHover)
 								}
-								return s.Hover(s.Background(theme.SurfaceHover))
+								return s.Hover(s.Background(components.Theme.SurfaceHover))
 							})).Role(ui.RoleListItem).Selected(func() bool { return p.chosen.Has(i) }).Key(i)
 							cell.OnClick(func() {
 								p.choosePort(i, c.Modifiers())

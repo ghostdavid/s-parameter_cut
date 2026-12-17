@@ -54,6 +54,20 @@ try {
     $env:GOCACHE = Join-Path $work 'go-cache'
     $env:GOCACHEPROG = ''
     Write-Host "[build] $label GOCACHE=$env:GOCACHE"
+    $pages = @(& $go.Source list -f '{{.ImportPath}} {{join .Deps " "}}' ./internal/modules/...)
+    if ($LASTEXITCODE -ne 0 -or !$pages.Count) { throw 'Cannot inspect work page dependencies.' }
+    foreach ($page in $pages) {
+        $source, $deps = $page -split ' ', 2
+        $module = $source -replace '/internal/modules/.*$', ''
+        $owner = $source.Substring($module.Length + '/internal/modules/'.Length).Split('/')[0]
+        foreach ($dep in ($deps -split ' ')) {
+            if ($dep.StartsWith("$module/internal/modules/") -and
+                $dep -ne "$module/internal/modules/$owner" -and !$dep.StartsWith("$module/internal/modules/$owner/")) {
+                throw "Cross-page dependency: $source -> $dep"
+            }
+        }
+    }
+    Write-Host '[build] Work page dependency boundaries verified.'
     $compile = [Diagnostics.Stopwatch]::StartNew()
     $start = [Diagnostics.ProcessStartInfo]::new($go.Source)
     $start.UseShellExecute = $false
